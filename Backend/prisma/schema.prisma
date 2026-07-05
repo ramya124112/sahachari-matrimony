@@ -1,0 +1,522 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(50)
+  description String?
+  rolePermissions RolePermission[]
+  users       UserRole[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Permission {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(100)
+  description String?
+  rolePermissions RolePermission[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model RolePermission {
+  id           Int      @id @default(autoincrement())
+  role         Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  roleId       Int
+  permissionId Int
+  createdAt    DateTime @default(now())
+
+  @@unique([roleId, permissionId])
+}
+
+model User {
+  id                  String    @id @default(cuid())
+  email               String    @unique @db.VarChar(255)
+  mobile              String    @unique @db.VarChar(20)
+  password            String
+  firstName           String    @db.VarChar(100)
+  lastName            String    @db.VarChar(100)
+  gender              String    @db.VarChar(20)
+  dob                 DateTime  @db.Date
+  isVerified          Boolean   @default(false)
+  isActive            Boolean   @default(true)
+  isPremium           Boolean   @default(false)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  mfaEnabled          Boolean   @default(false)
+  mfaSecret           String?
+  lastLogin           DateTime?
+  roles               UserRole[]
+  profile             UserProfile?
+  photos              UserPhoto[]
+  preferences         UserPreference?
+  partnerPrefs        PartnerPreference?
+  verifications       Verification[]
+  sentInterests       Interest[]       @relation("SentInterests")
+  receivedInterests   Interest[]       @relation("ReceivedInterests")
+  sentMessages        ChatMessage[]    @relation("SentMessages")
+  conversations       ChatMember[]
+  payments            Payment[]
+  subscriptions       Subscription[]
+  reportedReports     Report[]           @relation("ReportedUser")
+  reports             Report[]           @relation("ReportReporter")
+  blocks              Block[]          @relation("Blocker")
+  blockedBy           Block[]          @relation("Blocked")
+  loginHistory        LoginHistory[]
+  sessions            Session[]
+  kycRequests         KycRequest[]
+  passwordResets      PasswordReset[]
+  userActivity        UserActivity[]
+  consentRecords      ConsentRecord[]
+  auditLogs           AuditLog[]
+  notifications       Notification[]
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([isActive, isVerified])
+}
+
+model UserRole {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  roleId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, roleId])
+}
+
+model UserProfile {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  religion          String    @db.VarChar(100)
+  caste             String    @db.VarChar(100)
+  state             String    @db.VarChar(100)
+  district          String    @db.VarChar(100)
+  village           String?   @db.VarChar(100)
+  secondaryLocation String?   @db.VarChar(255)
+  education         String?   @db.VarChar(100)
+  occupation        String?   @db.VarChar(100)
+  familyBackground  String?   @db.Text
+  aboutMe           String?   @db.Text
+  motherTongue      String?   @db.VarChar(100)
+  heightCm          Int?
+  maritalStatus     String?   @db.VarChar(50)
+  annualIncome      Int?
+  lifestyle         String?   @db.Text
+  visibility        String    @default("public") @db.VarChar(20)
+  status            String    @default("active") @db.VarChar(20)
+  verifiedAt        DateTime?
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([caste, religion, maritalStatus, state])
+}
+
+model UserPhoto {
+  id        String   @id @default(cuid())
+  userId    String
+  url       String   @db.VarChar(500)
+  isPublic  Boolean  @default(true)
+  order     Int      @default(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model UserPreference {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  emailNotify       Boolean  @default(true)
+  smsNotify         Boolean  @default(true)
+  profileVisibility String    @default("public") @db.VarChar(20)
+  hidePhone         Boolean  @default(true)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model PartnerPreference {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  religionIds      String[] @default([])
+  casteIds         String[] @default([])
+  ageMin           Int
+  ageMax           Int
+  gender           String   @db.VarChar(20)
+  maritalStatusIds String[] @default([])
+  education        String?  @db.VarChar(100)
+  occupation       String?  @db.VarChar(100)
+  annualIncomeMin  Int?
+  annualIncomeMax  Int?
+  heightMinCm      Int?
+  heightMaxCm      Int?
+  motherTongue     String?  @db.VarChar(100)
+  locationRadiusKm Int?
+  lifestyle        String?  @db.Text
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Verification {
+  id           String   @id @default(cuid())
+  userId       String
+  type         String   @db.VarChar(50)
+  status       String   @default("pending") @db.VarChar(20)
+  method       String   @db.VarChar(50)
+  verifiedAt   DateTime?
+  otp          String?  @db.VarChar(10)
+  otpExpiresAt DateTime?
+  verifiedBy   String?  @db.VarChar(255)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, type])
+  @@index([userId, status])
+}
+
+model Interest {
+  id          String   @id @default(cuid())
+  senderId    String
+  receiverId  String
+  status      String   @default("pending") @db.VarChar(20)
+  message     String?  @db.Text
+  respondedAt DateTime?
+  sender      User     @relation("SentInterests", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver    User     @relation("ReceivedInterests", fields: [receiverId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([senderId, receiverId])
+  @@index([receiverId, status])
+}
+
+model Match {
+  id        String   @id @default(cuid())
+  user1Id   String
+  user2Id   String
+  score     Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([user1Id, user2Id])
+  @@index([user1Id])
+  @@index([user2Id])
+}
+
+model Chat {
+  id        String       @id @default(cuid())
+  members   ChatMember[]
+  messages  ChatMessage[]
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model ChatMember {
+  id        String   @id @default(cuid())
+  chatId    String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime @default(now())
+
+  @@unique([chatId, userId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  chatId    String
+  senderId  String
+  content   String   @db.Text
+  read      Boolean  @default(false)
+  readAt    DateTime?
+  sender    User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([chatId, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String    @db.VarChar(50)
+  title     String    @db.VarChar(255)
+  body      String    @db.Text
+  read      Boolean   @default(false)
+  data      Json?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@index([userId, read, createdAt])
+}
+
+model NotificationTemplate {
+  id           String   @id @default(cuid())
+  type         String   @unique @db.VarChar(50)
+  title        String   @db.VarChar(255)
+  bodyTemplate String   @db.Text
+  channels     String[] @default([])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Payment {
+  id               String   @id @default(cuid())
+  userId           String
+  amount           Float
+  currency         String   @default("INR") @db.VarChar(10)
+  status           String   @default("pending") @db.VarChar(20)
+  gateway          String   @default("mock") @db.VarChar(50)
+  gatewayOrderId   String?  @db.VarChar(255)
+  gatewayPaymentId String?  @db.VarChar(255)
+  gatewaySignature String?  @db.VarChar(255)
+  metadata         Json?
+  user             User     @relation(fields: [userId], references: [id])
+  subscription     Subscription?
+  transactions     PaymentTransaction[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId, status, createdAt])
+}
+
+model SubscriptionPlan {
+  id           String   @id @default(cuid())
+  name         String   @db.VarChar(100)
+  interval     String   @db.VarChar(20)
+  price        Float
+  currency     String   @default("INR") @db.VarChar(10)
+  features     Json?
+  active       Boolean  @default(true)
+  displayOrder Int      @default(0)
+  subscriptions Subscription[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Subscription {
+  id          String    @id @default(cuid())
+  userId      String
+  planId      String
+  paymentId   String    @unique
+  startsAt    DateTime
+  expiresAt   DateTime
+  autoRenew   Boolean   @default(false)
+  cancelledAt DateTime?
+  user        User              @relation(fields: [userId], references: [id])
+  payment     Payment           @relation(fields: [paymentId], references: [id])
+  plan        SubscriptionPlan  @relation(fields: [planId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, expiresAt])
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  reporterId  String
+  reportedId  String
+  category    String   @db.VarChar(100)
+  description String   @db.Text
+  status      String   @default("pending") @db.VarChar(20)
+  resolvedBy  String?
+  resolution  String?  @db.Text
+  reporter    User     @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported    User     @relation("ReportedUser", fields: [reportedId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([reportedId, status])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  reason    String?  @db.VarChar(255)
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model AuditLog {
+  id         String    @id @default(cuid())
+  actorId    String?
+  action     String    @db.VarChar(100)
+  targetType String?   @db.VarChar(100)
+  targetId   String?
+  ipAddress  String?   @db.VarChar(50)
+  userAgent  String?   @db.VarChar(255)
+  metadata   Json?
+  actor      User?     @relation(fields: [actorId], references: [id])
+  createdAt  DateTime  @default(now())
+
+  @@index([actorId, action, targetType])
+}
+
+model LoginHistory {
+  id           String   @id @default(cuid())
+  userId       String
+  ipAddress    String   @db.VarChar(50)
+  userAgent    String?  @db.VarChar(255)
+  success      Boolean
+  failureReason String? @db.VarChar(255)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Session {
+  id           String    @id @default(cuid())
+  userId       String
+  refreshToken String    @unique @db.VarChar(500)
+  userAgent    String?   @db.VarChar(255)
+  ipAddress    String?   @db.VarChar(50)
+  expiresAt    DateTime
+  lastUsedAt   DateTime  @default(now())
+  revoked      Boolean   @default(false)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, revoked])
+}
+
+model EmailTemplate {
+  id          String   @id @default(cuid())
+  key         String   @unique @db.VarChar(100)
+  subject     String   @db.VarChar(255)
+  body        String   @db.Text
+  variables   String[] @default([])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model LocationHierarchy {
+  id       String           @id @default(cuid())
+  parentId String?
+  name     String           @db.VarChar(100)
+  type     String           @db.VarChar(50)
+  code     String?          @db.VarChar(20)
+  parent   LocationHierarchy? @relation("LocationChildren", fields: [parentId], references: [id])
+  children LocationHierarchy[] @relation("LocationChildren")
+  createdAt DateTime @default(now())
+
+  @@index([type, parentId])
+}
+
+model CasteCommunity {
+  id       String           @id @default(cuid())
+  name     String           @db.VarChar(100)
+  religion String           @db.VarChar(100)
+  parentId String?
+  parent   CasteCommunity?  @relation("CasteChildren", fields: [parentId], references: [id])
+  children CasteCommunity[] @relation("CasteChildren")
+  createdAt DateTime @default(now())
+
+  @@index([religion, parentId])
+}
+
+model AppSetting {
+  id        String    @id @default(cuid())
+  key       String    @unique @db.VarChar(100)
+  value     String    @db.Text
+  isSecret  Boolean   @default(false)
+  updatedAt DateTime  @updatedAt
+}
+
+model KycRequest {
+  id           String    @id @default(cuid())
+  userId       String
+  documentType String    @db.VarChar(50)
+  documentUrl  String    @db.VarChar(500)
+  status       String    @default("pending") @db.VarChar(20)
+  reviewedBy   String?
+  reviewNotes  String?   @db.Text
+  reviewedAt   DateTime?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, status])
+}
+
+model FailedLogin {
+  id        String   @id @default(cuid())
+  userId    String?
+  email     String   @db.VarChar(255)
+  ipAddress String   @db.VarChar(50)
+  userAgent String?  @db.VarChar(255)
+  createdAt DateTime @default(now())
+
+  @@index([email, ipAddress, createdAt])
+}
+
+model UserActivity {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String   @db.VarChar(100)
+  metadata  Json?
+  ipAddress String?  @db.VarChar(50)
+  userAgent String?  @db.VarChar(255)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, action, createdAt])
+}
+
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  token     String    @unique @db.VarChar(255)
+  expiresAt DateTime
+  used      Boolean   @default(false)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([token, used])
+}
+
+model ConsentRecord {
+  id        String   @id @default(cuid())
+  userId    String
+  purpose   String   @db.VarChar(100)
+  granted   Boolean
+  method    String   @default("explicit") @db.VarChar(50)
+  ipAddress String?  @db.VarChar(50)
+  userAgent String?  @db.VarChar(255)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, purpose])
+}
+
+model PaymentTransaction {
+  id          String   @id @default(cuid())
+  paymentId   String
+  status      String   @db.VarChar(20)
+  amount      Float
+  currency    String   @db.VarChar(10)
+  gatewayData Json?
+  payment     Payment  @relation(fields: [paymentId], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([paymentId])
+}
